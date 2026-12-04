@@ -30,6 +30,7 @@ find_package(PlasmaActivitiesStats REQUIRED)
 find_package(LibTaskManager REQUIRED)
 find_package(LibNotificationManager REQUIRED)
 find_package(KSysGuard REQUIRED)
+find_package(LayerShellQt REQUIRED)
 
 # -------------------------------------------------
 # 3. Fuentes (Incluyendo plugin.cpp manual)
@@ -103,6 +104,7 @@ target_link_libraries(wavetask
         Plasma::Plasma Plasma::Activities Plasma::ActivitiesStats
         PW::LibTaskManager PW::LibNotificationManager
         KSysGuard::ProcessCore
+        LayerShellQt::Interface
 )
 
 # -------------------------------------------------

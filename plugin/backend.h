@@ -69,8 +69,10 @@ public:
     Q_INVOKABLE QVariantList recentDocumentActions(const QUrl &launcherUrl, QObject *parent);
     Q_INVOKABLE void setActionGroup(QAction *action) const;
     Q_INVOKABLE void setBlurBehind(QWindow *window, bool enable, int x, int y, int w, int h, int radius);
+    Q_INVOKABLE void configureOverlayWindow(QWindow *window) const;
 
     Q_INVOKABLE QRect globalRect(QQuickItem *item) const;
+    Q_INVOKABLE QRect itemScreenRelativeRect(QQuickItem *item) const;
 
     Q_INVOKABLE bool isApplication(const QUrl &url) const;
 

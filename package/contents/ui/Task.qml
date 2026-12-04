@@ -98,6 +98,13 @@ PlasmaCore.ToolTipArea {
 
     property Item dockRef: null // Esto recibirá el 'dockMouseArea' de main.qml
 
+    readonly property alias iconBoxItem: iconBox
+    readonly property alias bounceXValue: iconBox.bounceX
+    readonly property alias bounceYValue: iconBox.bounceY
+    readonly property alias bounceOffsetValue: iconBox.bounceOffset
+    readonly property bool isBouncing: iconBox.bounceOffset > 0.5 || bounceAnimation.running
+    readonly property bool isPinnedTask: Boolean(model.IsLauncher || model.HasLauncher)
+
     readonly property real _baseSize: Plasmoid.configuration.iconSize
     readonly property real _sigma: _baseSize * Plasmoid.configuration.amplitud
     readonly property real _zoom: (Plasmoid.configuration.magnification || 0) / 100
@@ -114,11 +121,16 @@ PlasmaCore.ToolTipArea {
 
         if (mousePos < 0) return 1.0;
 
-        // Tamaño total SIN zoom
-        let totalSize = tasksRoot.taskRepeater.count * _baseSize;
+        const spacing = dockRef.spacing;
+        const count = tasksRoot.taskRepeater.count;
+        const showSep = dockRef.showSeparator;
+        const sepExtra = showSep ? dockRef.separatorExtraSpace : 0;
+
+        // Tamaño total SIN zoom (incluyendo espaciado y separador)
+        let totalSize = count * _baseSize + Math.max(0, count - 1) * spacing + sepExtra;
 
         // Área disponible según orientación
-        let availableSize = tasks.vertical
+        let availableSize = tasksRoot.vertical
         ? tasksRoot.taskList.height
         : tasksRoot.taskList.width;
 
@@ -126,7 +138,8 @@ PlasmaCore.ToolTipArea {
         let centerOffset = (availableSize - totalSize) / 2;
 
         // Centro del icono actual
-        let iconCenter = centerOffset + (index * _baseSize) + (_baseSize / 2);
+        let sepOffset = (showSep && index > dockRef.separatorAfterIndex) ? sepExtra : 0;
+        let iconCenter = centerOffset + (index * (_baseSize + spacing)) + sepOffset + (_baseSize / 2);
 
         // Distancia mouse-icono
         let distance = Math.abs(mousePos - iconCenter);
@@ -473,7 +486,7 @@ PlasmaCore.ToolTipArea {
                 }
 
                 let iconAlign = Math.round(parent.height - Plasmoid.configuration.iconSize * zoomFactor) - Kirigami.Units.smallSpacing
-                let indicatorOffset = -Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator
+                let indicatorOffset = tasksRoot.height <= 68 ? 0 : (-Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator)
 
                 return tasksRoot.isTopPanel ? indicatorOffset : iconAlign
             }
@@ -483,7 +496,7 @@ PlasmaCore.ToolTipArea {
                 }
 
                 let iconAlign = Math.round(parent.height - Plasmoid.configuration.iconSize * zoomFactor) - Kirigami.Units.smallSpacing
-                let indicatorOffset = -Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator
+                let indicatorOffset = tasksRoot.height <= 68 ? 0 : (-Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator)
 
                 return tasksRoot.isTopPanel ? iconAlign : indicatorOffset
             }
@@ -493,7 +506,7 @@ PlasmaCore.ToolTipArea {
                 }
 
                 let iconAlign = Math.round(parent.width - Plasmoid.configuration.iconSize * zoomFactor) - Kirigami.Units.smallSpacing * 0.5
-                let indicatorOffset = -Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator
+                let indicatorOffset = tasksRoot.width <= 68 ? 0 : (-Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator)
 
                 return tasksRoot.isLeftPanel ? indicatorOffset : iconAlign
             }
@@ -503,7 +516,7 @@ PlasmaCore.ToolTipArea {
                 }
 
                 let iconAlign = Math.round(parent.width - Plasmoid.configuration.iconSize * zoomFactor) - Kirigami.Units.smallSpacing * 0.5
-                let indicatorOffset = -Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator
+                let indicatorOffset = tasksRoot.width <= 68 ? 0 : (-Kirigami.Units.gridUnit / tasks.skinParams.positionTaskIndicator)
 
                 return tasksRoot.isLeftPanel ? iconAlign : indicatorOffset
             }
@@ -513,6 +526,7 @@ PlasmaCore.ToolTipArea {
         property bool isHovered: task.highlighted && Plasmoid.configuration.taskHoverEffect
         property string basePrefix: "normal"
         prefix: isHovered ? TaskTools.taskPrefixHovered(basePrefix, Plasmoid.location) : TaskTools.taskPrefix(basePrefix, Plasmoid.location)
+        opacity: customTaskIndicator.customIndicatorActive ? 0 : 1
 
 
         // Avoid repositioning delegate item after dragFinished
@@ -569,29 +583,84 @@ PlasmaCore.ToolTipArea {
         source: "TaskProgressOverlay.qml"
     }
 
+    Rectangle {
+        id: customTaskIndicator
+
+        readonly property string indicatorStyle: Plasmoid.configuration.taskIndicatorStyle || "skin"
+        readonly property bool customIndicatorActive: (tasksRoot.iconsOnly && !inPopup)
+            && (indicatorStyle === "dot" || indicatorStyle === "pill")
+        readonly property int indicatorSize: Math.max(2, Plasmoid.configuration.taskIndicatorSize || 5)
+        readonly property int indicatorLength: Math.max(6, Plasmoid.configuration.taskIndicatorLength || 14)
+        readonly property string configuredColor: Plasmoid.configuration.taskIndicatorColor || ""
+
+        visible: customIndicatorActive && frame.basePrefix !== ""
+        z: frame.z + 1
+
+        width: indicatorStyle === "dot"
+            ? indicatorSize
+            : (tasksRoot.vertical ? indicatorSize : indicatorLength)
+        height: indicatorStyle === "dot"
+            ? indicatorSize
+            : (tasksRoot.vertical ? indicatorLength : indicatorSize)
+        radius: Math.min(width, height) / 2
+
+        anchors.horizontalCenter: !tasksRoot.vertical ? iconBox.horizontalCenter : undefined
+        anchors.verticalCenter: tasksRoot.vertical ? iconBox.verticalCenter : undefined
+        anchors.top: (!tasksRoot.vertical && !tasksRoot.isTopPanel) ? iconBox.bottom : undefined
+        anchors.bottom: (!tasksRoot.vertical && tasksRoot.isTopPanel) ? iconBox.top : undefined
+        anchors.left: (tasksRoot.vertical && !tasksRoot.isLeftPanel) ? iconBox.right : undefined
+        anchors.right: (tasksRoot.vertical && tasksRoot.isLeftPanel) ? iconBox.left : undefined
+        anchors.topMargin: (!tasksRoot.vertical && !tasksRoot.isTopPanel) ? 2 : 0
+        anchors.bottomMargin: (!tasksRoot.vertical && tasksRoot.isTopPanel) ? 2 : 0
+        anchors.leftMargin: (tasksRoot.vertical && !tasksRoot.isLeftPanel) ? 2 : 0
+        anchors.rightMargin: (tasksRoot.vertical && tasksRoot.isLeftPanel) ? 2 : 0
+
+        color: {
+            if (configuredColor.length > 0) {
+                return configuredColor;
+            }
+            if (frame.basePrefix === "attention") {
+                return Kirigami.Theme.negativeTextColor;
+            }
+            return Kirigami.Theme.highlightColor;
+        }
+        opacity: {
+            if (!visible) {
+                return 0;
+            }
+            if (frame.basePrefix === "minimized") {
+                return 0.45;
+            }
+            if (frame.basePrefix === "focus") {
+                return 1.0;
+            }
+            return 0.78;
+        }
+
+        Behavior on width {
+            NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+        }
+        Behavior on height {
+            NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+        }
+        Behavior on opacity {
+            NumberAnimation { duration: 120 }
+        }
+        Behavior on color {
+            ColorAnimation { duration: 120 }
+        }
+    }
+
         Loader {
             id: iconBox
+
+            opacity: tasksRoot.overlayReady ? 0 : 1
 
             // Mantenemos el contenedor con un tamaño fijo
             width: Plasmoid.configuration.iconSize
             height: Plasmoid.configuration.iconSize
 
-           anchors.centerIn: tasksRoot.vertical
-           ? parent
-           : undefined
-
-           anchors.bottom: ((!tasksRoot.vertical) && Plasmoid.location === PlasmaCore.Types.BottomEdge)
-           ? parent.bottom
-           : parent.bottom
-
-           anchors.bottomMargin: ((!tasksRoot.vertical) && Plasmoid.location === PlasmaCore.Types.BottomEdge)
-           ? 0
-           : Math.round((tasksRoot.height / 2) - (Kirigami.Units.iconSizes.small * 0.14))
-
-
-           anchors.horizontalCenter: (!tasksRoot.vertical)
-           ? parent.horizontalCenter
-           : undefined
+            anchors.centerIn: parent
 
             property int baseRenderSize: Plasmoid.configuration.iconSize * 2
 
@@ -705,13 +774,9 @@ PlasmaCore.ToolTipArea {
 
                 source: model.decoration
 
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: tasksRoot.isTopPanel ? 0 : Kirigami.Units.smallSpacing
-                anchors.topMargin: tasksRoot.isTopPanel ? Kirigami.Units.smallSpacing : 0
+                anchors.centerIn: parent
 
-
-                transformOrigin: Item.Bottom
+                transformOrigin: Item.Center
 
                 scale: 1 / (iconBox.baseRenderSize / iconBox.width)
 
@@ -798,7 +863,7 @@ PlasmaCore.ToolTipArea {
                 // the text label margin, which derives from the icon width.
                 State {
                     name: "standalone"
-                    when: !label.visible && task.parent
+                    when: !label.visible && !tasksRoot.iconsOnly && task.parent
 
                     AnchorChanges {
                         target: iconBox
@@ -830,6 +895,7 @@ PlasmaCore.ToolTipArea {
         id: metaIndexBadge
 
         visible: tasksRoot.metaShowActive && Plasmoid.configuration.showTaskNumbersOnMeta
+        opacity: tasksRoot.overlayReady ? 0 : 1
 
         // Position depends on panel location:
         // Bottom panel: above icon; Top panel: below icon

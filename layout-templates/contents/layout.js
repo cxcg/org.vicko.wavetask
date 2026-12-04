@@ -1,6 +1,6 @@
 var panel = new Panel();
 panel.location = "bottom";
-panel.height = 86;
+panel.height = 60;
 
 // --- AJUSTE DE CONTENIDO ---
 panel.lengthMode = 1; // FitContent

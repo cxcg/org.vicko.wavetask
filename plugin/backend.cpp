@@ -21,6 +21,8 @@
 #include <KWindowEffects>
 #include <KWindowSystem>
 
+#include <LayerShellQt/Window>
+
 #include <KApplicationTrader>
 #include <KIO/ApplicationLauncherJob>
 
@@ -29,10 +31,12 @@
 #include <QApplication>
 #include <QDir>
 #include <QFileSystemWatcher>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QMenu>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QSet>
 #include <QSocketNotifier>
 #include <QStandardPaths>
@@ -736,6 +740,83 @@ QRect Backend::globalRect(QQuickItem *item) const
     iconRect.moveTopLeft(item->window()->mapToGlobal(iconRect.topLeft()));
 
     return iconRect;
+}
+
+QRect Backend::itemScreenRelativeRect(QQuickItem *item) const
+{
+    if (!item || !item->window()) {
+        return QRect();
+    }
+
+    QQuickWindow *win = item->window();
+    const QRectF sceneRect = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+    const QScreen *scr = win->screen();
+    const QRect screenGeom = scr ? scr->geometry() : QRect();
+
+    int panelX = 0;
+    int panelY = 0;
+    bool resolvedFromLayerShell = false;
+
+    if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        if (auto *lsWin = LayerShellQt::Window::get(win)) {
+            const auto anchors = lsWin->anchors();
+            if (anchors != LayerShellQt::Window::AnchorNone && !screenGeom.isEmpty()) {
+                const QMargins margins = lsWin->margins();
+                const int scrW = screenGeom.width();
+                const int scrH = screenGeom.height();
+
+                if (anchors.testFlag(LayerShellQt::Window::AnchorLeft)) {
+                    panelX = margins.left();
+                } else if (anchors.testFlag(LayerShellQt::Window::AnchorRight)) {
+                    panelX = scrW - margins.right() - win->width();
+                } else {
+                    panelX = qRound((scrW - win->width()) / 2.0) + margins.left() - margins.right();
+                }
+
+                if (anchors.testFlag(LayerShellQt::Window::AnchorTop)) {
+                    panelY = margins.top();
+                } else if (anchors.testFlag(LayerShellQt::Window::AnchorBottom)) {
+                    panelY = scrH - margins.bottom() - win->height();
+                } else {
+                    panelY = qRound((scrH - win->height()) / 2.0) + margins.top() - margins.bottom();
+                }
+
+                resolvedFromLayerShell = true;
+            }
+        }
+    }
+
+    if (!resolvedFromLayerShell) {
+        const QPoint winPos = win->position();
+        panelX = winPos.x();
+        panelY = winPos.y();
+        if (scr && !screenGeom.isEmpty()) {
+            constexpr int shadowSlack = 128;
+            if (panelX >= screenGeom.x() - shadowSlack && panelX < screenGeom.x() + screenGeom.width() + shadowSlack) {
+                panelX -= screenGeom.x();
+            }
+            if (panelY >= screenGeom.y() - shadowSlack && panelY < screenGeom.y() + screenGeom.height() + shadowSlack) {
+                panelY -= screenGeom.y();
+            }
+        }
+    }
+
+    return QRect(panelX + qRound(sceneRect.x()),
+                 panelY + qRound(sceneRect.y()),
+                 qRound(sceneRect.width()),
+                 qRound(sceneRect.height()));
+}
+
+void Backend::configureOverlayWindow(QWindow *window) const
+{
+    if (!window) {
+        return;
+    }
+
+    window->setFlag(Qt::FramelessWindowHint, true);
+    window->setFlag(Qt::WindowTransparentForInput, true);
+    window->setFlag(Qt::WindowDoesNotAcceptFocus, true);
+    window->setFlag(Qt::NoDropShadowWindowHint, true);
 }
 
 bool Backend::isApplication(const QUrl &url) const

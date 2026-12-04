@@ -38,6 +38,7 @@ BuildRequires:  plasma-workspace-devel
 
 BuildRequires:  libksysguard-devel
 BuildRequires:  kwin-devel
+BuildRequires:  layer-shell-qt-devel
 BuildRequires:  libepoxy-devel
 BuildRequires:  libdrm-devel
 

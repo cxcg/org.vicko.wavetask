@@ -12,6 +12,7 @@ import Qt.labs.folderlistmodel // Importante para listar las carpetas de skins
 
 import org.kde.kcmutils as KCMUtils
 import org.kde.kirigami as Kirigami
+import org.kde.kquickcontrols as KQuickControls
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import QtQuick.Layouts
@@ -45,6 +46,12 @@ KCMUtils.SimpleKCM {
     property alias cfg_amplitud: amplitudSlider.value
     property string cfg_skinName: Plasmoid.configuration.skinName
     property alias cfg_showReflection: showReflection.checked
+    property alias cfg_separatorWidth: separatorWidthSlider.value
+    property alias cfg_separatorHeight: separatorHeightSlider.value
+    property string cfg_taskIndicatorStyle: Plasmoid.configuration.taskIndicatorStyle || "skin"
+    property string cfg_taskIndicatorColor: Plasmoid.configuration.taskIndicatorColor || ""
+    property alias cfg_taskIndicatorSize: taskIndicatorSizeSlider.value
+    property alias cfg_taskIndicatorLength: taskIndicatorLengthSlider.value
 
     property alias cfg_cairoPenguinEnabled: cairoPenguinEnabled.checked
 
@@ -194,6 +201,154 @@ KCMUtils.SimpleKCM {
             id: showReflection
             Kirigami.FormData.label: i18nc("@label", "Reflection:")
             text: i18nc("@option:check", "Show icon reflection below dock")
+        }
+
+        // --- Separator Width & Height ---
+        RowLayout {
+            Kirigami.FormData.label: i18nc("@label", "Separator Width:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Slider {
+                id: separatorWidthSlider
+                Layout.fillWidth: true
+                from: 1
+                to: 12
+                stepSize: 1
+                snapMode: QQC2.Slider.SnapOnRelease
+                value: Plasmoid.configuration.separatorWidth || 2
+            }
+
+            QQC2.Label {
+                text: Math.floor(separatorWidthSlider.value) + "px"
+                font.family: "Monospace"
+                color: Kirigami.Theme.disabledTextColor
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: i18nc("@label", "Separator Height:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Slider {
+                id: separatorHeightSlider
+                Layout.fillWidth: true
+                from: 4
+                to: 60
+                stepSize: 1
+                snapMode: QQC2.Slider.SnapOnRelease
+                value: Plasmoid.configuration.separatorHeight || 26
+            }
+
+            QQC2.Label {
+                text: Math.floor(separatorHeightSlider.value) + "px"
+                font.family: "Monospace"
+                color: Kirigami.Theme.disabledTextColor
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+            }
+        }
+
+        // --- Active Task Indicator ---
+        QQC2.ComboBox {
+            id: taskIndicatorStyleCombo
+            visible: root.iconOnly
+            Kirigami.FormData.label: i18nc("@label:listbox", "Active Indicator:")
+            textRole: "label"
+            model: [
+                { "label": i18nc("@item:inlistbox", "Skin Default"), "value": "skin" },
+                { "label": i18nc("@item:inlistbox", "Dot"), "value": "dot" },
+                { "label": i18nc("@item:inlistbox", "Rounded Dash"), "value": "pill" }
+            ]
+            currentIndex: {
+                switch (root.cfg_taskIndicatorStyle) {
+                case "dot": return 1;
+                case "pill": return 2;
+                default: return 0;
+                }
+            }
+            onActivated: index => {
+                root.cfg_taskIndicatorStyle = model[index]["value"];
+            }
+        }
+
+        RowLayout {
+            visible: root.iconOnly && root.cfg_taskIndicatorStyle !== "skin"
+            Kirigami.FormData.label: i18nc("@label", "Indicator Color:")
+            spacing: Kirigami.Units.smallSpacing
+
+            KQuickControls.ColorButton {
+                id: taskIndicatorColorButton
+                dialogTitle: i18nc("@title:window", "Select Active Indicator Color")
+                showAlphaChannel: true
+                color: root.cfg_taskIndicatorColor.length > 0
+                    ? root.cfg_taskIndicatorColor
+                    : Kirigami.Theme.highlightColor
+                onAccepted: pickedColor => {
+                    root.cfg_taskIndicatorColor = pickedColor.toString();
+                }
+            }
+
+            QQC2.Label {
+                text: root.cfg_taskIndicatorColor.length > 0
+                    ? root.cfg_taskIndicatorColor
+                    : i18nc("@info", "Theme Default")
+                font.family: "Monospace"
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            QQC2.Button {
+                text: i18nc("@action:button", "Reset")
+                enabled: root.cfg_taskIndicatorColor.length > 0
+                onClicked: root.cfg_taskIndicatorColor = ""
+            }
+        }
+
+        RowLayout {
+            visible: root.iconOnly && root.cfg_taskIndicatorStyle !== "skin"
+            Kirigami.FormData.label: root.cfg_taskIndicatorStyle === "dot"
+                ? i18nc("@label", "Indicator Size:")
+                : i18nc("@label", "Indicator Thickness:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Slider {
+                id: taskIndicatorSizeSlider
+                Layout.fillWidth: true
+                from: 2
+                to: 16
+                stepSize: 1
+                snapMode: QQC2.Slider.SnapOnRelease
+                value: Plasmoid.configuration.taskIndicatorSize || 5
+            }
+
+            QQC2.Label {
+                text: Math.floor(taskIndicatorSizeSlider.value) + "px"
+                font.family: "Monospace"
+                color: Kirigami.Theme.disabledTextColor
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+            }
+        }
+
+        RowLayout {
+            visible: root.iconOnly && root.cfg_taskIndicatorStyle === "pill"
+            Kirigami.FormData.label: i18nc("@label", "Indicator Length:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Slider {
+                id: taskIndicatorLengthSlider
+                Layout.fillWidth: true
+                from: 6
+                to: 36
+                stepSize: 1
+                snapMode: QQC2.Slider.SnapOnRelease
+                value: Plasmoid.configuration.taskIndicatorLength || 14
+            }
+
+            QQC2.Label {
+                text: Math.floor(taskIndicatorLengthSlider.value) + "px"
+                font.family: "Monospace"
+                color: Kirigami.Theme.disabledTextColor
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+            }
         }
 
         QQC2.CheckBox {

@@ -181,6 +181,38 @@
       <label>Whether holding the Meta/Win key should display task index numbers above each icon.</label>
       <default>true</default>
     </entry>
+    <entry name="separatorWidth" type="Int">
+      <label>Width of the separator line between pinned launchers and unpinned active tasks in pixels.</label>
+      <default>2</default>
+      <min>1</min>
+      <max>12</max>
+    </entry>
+    <entry name="separatorHeight" type="Int">
+      <label>Height of the separator line between pinned launchers and unpinned active tasks in pixels.</label>
+      <default>26</default>
+      <min>4</min>
+      <max>60</max>
+    </entry>
+    <entry name="taskIndicatorStyle" type="String">
+      <label>Indicator style for running/active tasks: skin, dot, or pill.</label>
+      <default>skin</default>
+    </entry>
+    <entry name="taskIndicatorColor" type="String">
+      <label>Custom color for the running/active task indicator (empty uses theme highlight color).</label>
+      <default></default>
+    </entry>
+    <entry name="taskIndicatorSize" type="Int">
+      <label>Diameter of the dot indicator or thickness of the rounded dash indicator in pixels.</label>
+      <default>5</default>
+      <min>2</min>
+      <max>16</max>
+    </entry>
+    <entry name="taskIndicatorLength" type="Int">
+      <label>Length of the rounded dash indicator in pixels.</label>
+      <default>14</default>
+      <min>6</min>
+      <max>36</max>
+    </entry>
   </group>
 
 </kcfg>

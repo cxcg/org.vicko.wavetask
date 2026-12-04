@@ -44,7 +44,8 @@ DropArea {
         if (isGroupDialog) {
             above = target.itemAt(event.x, event.y);
         } else {
-            above = target.childAt(event.x, event.y);
+            const mapped = dropArea.mapToItem(target, event.x, event.y);
+            above = target.childAt(mapped.x, mapped.y);
         }
 
         if (!above) {
@@ -180,7 +181,8 @@ DropArea {
                 rotation += 15;
                 increment--;
             }
-            const anchor = dropArea.target.childAt(event.x, event.y);
+            const mapped = dropArea.mapToItem(dropArea.target, event.x, event.y);
+            const anchor = dropArea.target.childAt(mapped.x, mapped.y);
             if (Plasmoid.configuration.wheelEnabled === 3) {
                 const loudest = anchor?.audioStreams?.reduce((loudest, stream) => Math.max(loudest, stream.volume), 0)
                 const step = (pulseAudio.item.normalVolume - pulseAudio.item.minimalVolume) * pulseAudio.item.globalConfig.volumeStep / 100;

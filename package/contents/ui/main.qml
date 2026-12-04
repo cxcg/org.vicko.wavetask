@@ -198,11 +198,27 @@ PlasmoidItem {
   readonly property bool isZoomActive: {
       for (let i = 0; i < taskRepeater.count; ++i) {
           let item = taskRepeater.itemAt(i);
-          // Si el zoomFactor es mayor a 1.0 (o un umbral mínimo como 1.01)
-          if (item && item.zoomFactor > 1.01) return true;
+          if (item && item.zoomFactor > 1.002) return true;
       }
       return false;
   }
+
+  readonly property bool hasBouncingTask: {
+      for (let i = 0; i < taskRepeater.count; ++i) {
+          let item = taskRepeater.itemAt(i);
+          if (item && item.isBouncing) return true;
+      }
+      return false;
+  }
+
+  readonly property bool overflowActive: tasks.isZoomActive
+      || tasks.hasBouncingTask
+      || (tasks.metaShowActive && Plasmoid.configuration.showTaskNumbersOnMeta)
+      || (tasks.vertical
+          ? (tasks.width > 0 && Plasmoid.configuration.iconSize > tasks.width)
+          : (tasks.height > 0 && Plasmoid.configuration.iconSize > tasks.height))
+
+  readonly property bool overlayReady: overflowOverlay.ready
 
     Plasmoid.onUserConfiguringChanged: {
         if (Plasmoid.userConfiguring && groupDialog !== null) {
@@ -281,6 +297,9 @@ PlasmoidItem {
         }
         for (let i = 0; i < taskItems.length - 1; ++i) {
             const task = taskItems[i];
+            if (!task || !task.model) {
+                continue;
+            }
 
             if (!task.model.IsLauncher && !task.model.IsStartup) {
                 tasksModel.requestPublishDelegateGeometry(tasksModel.makeModelIndex(task.index),
@@ -391,7 +410,7 @@ PlasmoidItem {
     readonly property TaskManagerApplet.Backend backend: TaskManagerApplet.Backend {
         id: backend
 
-        screen: Plasmoid.screen
+        screen: Plasmoid.screen ?? -1
         hasActiveTask: tasksModel.count > 0 && tasksModel.activeTask.valid
         showsOnlyCurrentScreen: Plasmoid.configuration.showOnlyCurrentScreen
 
@@ -625,7 +644,8 @@ PlasmoidItem {
 
                 readonly property real baseIconsSize:
                 taskRepeater.count * Plasmoid.configuration.iconSize +
-                Math.max(0, taskRepeater.count - 1) * taskList.spacing
+                Math.max(0, taskRepeater.count - 1) * taskList.spacing +
+                taskList.separatorExtraSpace
 
                 readonly property real verticalOffsetX: -Kirigami.Units.smallSpacing * 0.5
 
@@ -637,8 +657,11 @@ PlasmoidItem {
                     - baseIconsSize
                 ) / 2
 
-                readonly property real panelThickness:
-                Plasmoid.configuration.iconSize * 1.20
+                readonly property real desiredThickness: Math.round(Plasmoid.configuration.iconSize * 1.25 + Kirigami.Units.smallSpacing * 2)
+
+                readonly property real panelThickness: vertical
+                    ? Math.min(taskList.width, desiredThickness)
+                    : Math.min(taskList.height, desiredThickness)
 
                 KSvg.FrameSvgItem {
                     id: shadowItem
@@ -655,7 +678,7 @@ PlasmoidItem {
 
                     height: vertical
                     ? baseIconsSize + (currentGrowth * 2) + verticalMargins
-                    : panelThickness + verticalMargins + Kirigami.Units.smallSpacing * 0.2
+                    : panelThickness + verticalMargins
 
                     x: {
                         if (!vertical)
@@ -672,12 +695,7 @@ PlasmoidItem {
                         if (vertical)
                             return (parent.height - height) / 2;
 
-                        // Panel arriba
-                        if (tasks.isTopPanel)
-                            return - ((verticalMargins / 2) + Kirigami.Units.smallSpacing * 0.8);
-
-                        // Panel abajo
-                        return (taskList.height - height + (verticalMargins / 2)) + Kirigami.Units.smallSpacing * 0.6;
+                        return Math.round((taskList.height - panelThickness) / 2) - (verticalMargins / 2);
                     }
                 }
 
@@ -695,7 +713,7 @@ PlasmoidItem {
 
                     height: vertical
                     ? baseIconsSize + (currentGrowth * 2)
-                    : panelThickness + Kirigami.Units.smallSpacing * 0.2
+                    : panelThickness
 
                     x: {
                         if (!vertical)
@@ -711,12 +729,7 @@ PlasmoidItem {
                         if (vertical)
                             return (parent.height - height) / 2;
 
-                        // Panel arriba
-                        if (tasks.isTopPanel)
-                            return - Kirigami.Units.smallSpacing * 0.8;
-
-                        // Panel abajo
-                       return (taskList.height - height) + Kirigami.Units.smallSpacing * 0.6;
+                        return Math.round((taskList.height - height) / 2);
                     }
 
                     readonly property int blurRadius:
@@ -780,20 +793,35 @@ PlasmoidItem {
                 visible: source.toString() !== ""
                 opacity: 1.0
                 readonly property real spacing: Kirigami.Units.largeSpacing
-                readonly property real topMarginSkin: tasks.containmentItem.height - 76
-                readonly property real leftMarginSkin: tasks.containmentItem.width - 76
+                readonly property real panelHeightRef: tasks.containmentItem ? tasks.containmentItem.height : tasks.height
+                readonly property real panelWidthRef: tasks.containmentItem ? tasks.containmentItem.width : tasks.width
+                readonly property real topMarginSkin: panelHeightRef - 76
+                readonly property real leftMarginSkin: panelWidthRef - 76
+                readonly property real desiredThickness: Math.round(Plasmoid.configuration.iconSize * 1.25 + Kirigami.Units.smallSpacing * 2)
+                readonly property real compactShadowAdjust: Math.max(-8, Math.min(0, (tasks.skinParams.outBottom || 0) + 4))
+                readonly property real compactVerticalMargin: (panelHeightRef <= 68)
+                    ? Math.max(-8, Math.round((panelHeightRef - Math.min(panelHeightRef, desiredThickness)) / 2) + compactShadowAdjust)
+                    : 0
+                readonly property real compactHorizontalMargin: (panelWidthRef <= 68)
+                    ? Math.max(-8, Math.round((panelWidthRef - Math.min(panelWidthRef, desiredThickness)) / 2) + compactShadowAdjust)
+                    : 0
 
-                property real rightPanelOffset:(tasks.vertical && !tasks.isLeftPanel) ? ((tasks.containmentItem.width / 2) + Kirigami.Units.smallSpacing * 3) : 0
+                property real rightPanelOffset:(tasks.vertical && !tasks.isLeftPanel) ? ((panelWidthRef / 2) + Kirigami.Units.smallSpacing * 3) : 0
 
                 // Cuánto crecieron los iconos con zoom respecto al base
                 readonly property real currentGrowth: Math.max(0, taskList.maxZoom + spacing * 8
                 ) / 2
 
-                property real dynamicLeftMargin: tasks.skinParams.outLeft
+                readonly property real horizontalDockOffset: tasks.vertical ? 0 : Math.max(0, (parent.width - taskList.width) / 2)
+                readonly property real verticalDockOffset: tasks.vertical ? Math.max(0, (parent.height - taskList.height) / 2) : 0
+
+                property real dynamicLeftMargin: horizontalDockOffset
+                + tasks.skinParams.outLeft
                 + taskList.centerOffset
                 - currentGrowth
 
-                property real dynamicRightMargin: tasks.skinParams.outRight
+                property real dynamicRightMargin: horizontalDockOffset
+                + tasks.skinParams.outRight
                 + taskList.centerOffset
                 - currentGrowth
 
@@ -801,32 +829,42 @@ PlasmoidItem {
                     fill: parent
 
                     leftMargin: tasks.vertical
-                    ? (tasks.isLeftPanel
-                    ? (tasks.skinParams.outBottom || 0)
-                    : (tasks.skinParams.outTop + leftMarginSkin || 0)) // <-- CORREGIDO: Se añade aquí para el panel derecho
+                    ? (panelWidthRef <= 68
+                        ? dockBackground.compactHorizontalMargin
+                        : (tasks.isLeftPanel
+                            ? (tasks.skinParams.outBottom || 0)
+                            : Math.max(0, (tasks.skinParams.outTop || 0) + leftMarginSkin)))
                     : (dockBackground.dynamicLeftMargin || 0)
 
                     rightMargin: tasks.vertical
-                    ? (tasks.isLeftPanel
-                    ? (tasks.skinParams.outTop + leftMarginSkin || 0)
-                    : (tasks.skinParams.outBottom || 0)) // <-- CORREGIDO: Se quita de aquí para el panel derecho
+                    ? (panelWidthRef <= 68
+                        ? dockBackground.compactHorizontalMargin
+                        : (tasks.isLeftPanel
+                            ? Math.max(0, (tasks.skinParams.outTop || 0) + leftMarginSkin)
+                            : (tasks.skinParams.outBottom || 0)))
                     : (dockBackground.dynamicRightMargin || 0)
 
                     topMargin: tasks.vertical
-                    ? ((tasks.skinParams.outRight || 0)
+                    ? (dockBackground.verticalDockOffset
+                    + (tasks.skinParams.outRight || 0)
                     + taskList.centerOffset
                     - currentGrowth)
-                    : (tasks.isTopPanel
-                    ? (tasks.skinParams.outBottom || 0)
-                    : (tasks.skinParams.outTop + topMarginSkin || 0))
+                    : (panelHeightRef <= 68
+                        ? dockBackground.compactVerticalMargin
+                        : (tasks.isTopPanel
+                            ? (tasks.skinParams.outBottom || 0)
+                            : Math.max(0, (tasks.skinParams.outTop || 0) + topMarginSkin)))
 
                     bottomMargin: tasks.vertical
-                    ? ((tasks.skinParams.outLeft || 0)
+                    ? (dockBackground.verticalDockOffset
+                    + (tasks.skinParams.outLeft || 0)
                     + taskList.centerOffset
                     - currentGrowth)
-                    : (tasks.isTopPanel
-                    ? (tasks.skinParams.outTop + topMarginSkin || 0)
-                    : (tasks.skinParams.outBottom || 0))
+                    : (panelHeightRef <= 68
+                        ? dockBackground.compactVerticalMargin
+                        : (tasks.isTopPanel
+                            ? Math.max(0, (tasks.skinParams.outTop || 0) + topMarginSkin)
+                            : (tasks.skinParams.outBottom || 0)))
                 }
 
               source: {
@@ -957,8 +995,11 @@ PlasmoidItem {
             LayoutMirroring.enabled: tasks.shouldBeMirrored(Plasmoid.configuration.reverseMode, Application.layoutDirection, tasks.vertical)
 
             anchors {
-                left: parent.left
-                top: parent.top
+                horizontalCenter: !tasks.vertical ? parent.horizontalCenter : undefined
+                verticalCenter: tasks.vertical ? parent.verticalCenter : undefined
+                top: !tasks.vertical ? parent.top : undefined
+                left: tasks.vertical && tasks.isLeftPanel ? parent.left : undefined
+                right: tasks.vertical && !tasks.isLeftPanel ? parent.right : undefined
             }
 
             height: taskList.height
@@ -970,7 +1011,16 @@ PlasmoidItem {
                 property real smoothMouse: -1
                 property bool insideDock: false
                 property alias animating: taskList.animating
-                readonly property real spacing: Kirigami.Units.smallSpacing
+                readonly property real spacing: {
+                    const spacingMode = Plasmoid.configuration.iconSpacing;
+                    if (spacingMode <= 0) {
+                        return Kirigami.Units.smallSpacing;
+                    }
+                    if (spacingMode === 1) {
+                        return Kirigami.Units.smallSpacing * 2;
+                    }
+                    return Kirigami.Units.smallSpacing * 4;
+                }
                 readonly property real _baseSize: Plasmoid.configuration.iconSize
                 readonly property real _sigma: _baseSize * Plasmoid.configuration.amplitud
 
@@ -979,7 +1029,62 @@ PlasmoidItem {
                 readonly property real _zoom: (Plasmoid.configuration.magnification || 0) / 100
                 readonly property real maxZoom: 1.0 + (Plasmoid.configuration.magnification || 0) / 100
 
-                readonly property real baseContentSize: taskRepeater.count * Plasmoid.configuration.iconSize + Math.max(0, taskRepeater.count - 1) * spacing
+                property int modelRevision: 0
+
+                Connections {
+                    target: tasksModel
+                    function onRowsInserted(): void { taskList.modelRevision += 1; }
+                    function onRowsRemoved(): void { taskList.modelRevision += 1; }
+                    function onRowsMoved(): void { taskList.modelRevision += 1; }
+                    function onModelReset(): void { taskList.modelRevision += 1; }
+                    function onDataChanged(): void { taskList.modelRevision += 1; }
+                    function onLauncherListChanged(): void { taskList.modelRevision += 1; }
+                }
+
+                Connections {
+                    target: taskRepeater
+                    function onItemAdded(): void { taskList.modelRevision += 1; }
+                    function onItemRemoved(): void { taskList.modelRevision += 1; }
+                    function onCountChanged(): void { taskList.modelRevision += 1; }
+                }
+
+                readonly property int separatorAfterIndex: {
+                    void(modelRevision);
+                    let lastPinned = -1;
+                    for (let i = 0; i < tasksModel.count; ++i) {
+                        const idx = tasksModel.makeModelIndex(i);
+                        const isLauncher = Boolean(tasksModel.data(idx, TaskManager.AbstractTasksModel.IsLauncher));
+                        const hasLauncher = Boolean(tasksModel.data(idx, TaskManager.AbstractTasksModel.HasLauncher));
+                        if (isLauncher || hasLauncher) {
+                            lastPinned = i;
+                        }
+                    }
+                    return lastPinned;
+                }
+
+                readonly property bool hasUnpinnedTask: {
+                    void(modelRevision);
+                    if (separatorAfterIndex < 0) {
+                        return false;
+                    }
+                    for (let i = separatorAfterIndex + 1; i < tasksModel.count; ++i) {
+                        const idx = tasksModel.makeModelIndex(i);
+                        const isLauncher = Boolean(tasksModel.data(idx, TaskManager.AbstractTasksModel.IsLauncher));
+                        const hasLauncher = Boolean(tasksModel.data(idx, TaskManager.AbstractTasksModel.HasLauncher));
+                        if (!isLauncher && !hasLauncher) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+
+                readonly property bool showSeparator: separatorAfterIndex >= 0 && hasUnpinnedTask
+                readonly property real separatorWidth: Plasmoid.configuration.separatorWidth
+                readonly property real separatorHeight: Plasmoid.configuration.separatorHeight
+                readonly property real separatorSideGap: Math.max(12, spacing + Kirigami.Units.smallSpacing * 2)
+                readonly property real separatorExtraSpace: showSeparator ? (separatorWidth + separatorSideGap * 2 - spacing) : 0
+
+                readonly property real baseContentSize: taskRepeater.count * Plasmoid.configuration.iconSize + Math.max(0, taskRepeater.count - 1) * spacing + separatorExtraSpace
 
                 // Integral gaussiana aproximada
                 readonly property real zoomExtraSize: _zoom * _sigma * Math.sqrt(2 * Math.PI)
@@ -1003,7 +1108,7 @@ PlasmoidItem {
                        }
                    }
 
-                   return total;
+                   return total + separatorExtraSpace;
                }
 
                readonly property real centerOffset: {
@@ -1054,9 +1159,7 @@ PlasmoidItem {
                     id: dockHoverHandler
 
                     onPointChanged: {
-                        let mappedPos = taskList.mapToItem(tasks, point.position.x, point.position.y)
-
-                        let mousePos = tasks.vertical ? mappedPos.y : mappedPos.x
+                        let mousePos = tasks.vertical ? point.position.y : point.position.x
 
                         if (taskList.smoothMouse < 0) {
                             taskList.smoothMouse = mousePos
@@ -1132,6 +1235,10 @@ PlasmoidItem {
                                 pos += size + taskList.spacing;
                             }
 
+                            if (taskList.showSeparator && index > taskList.separatorAfterIndex) {
+                                pos += taskList.separatorExtraSpace;
+                            }
+
                             return pos;
                         }
 
@@ -1145,6 +1252,60 @@ PlasmoidItem {
                     }
                 }
             }
+        }
+
+        // Divider between pinned launchers (left/top) and unpinned active tasks (right/bottom)
+        Rectangle {
+            id: pinnedSeparator
+
+            readonly property Item anchorTask: {
+                void(taskList.modelRevision);
+                return taskList.showSeparator
+                    ? taskRepeater.itemAt(taskList.separatorAfterIndex)
+                    : null;
+            }
+
+            visible: taskList.showSeparator && anchorTask !== null
+            z: 5
+
+            width: tasks.vertical
+                ? Math.min(taskList.width, taskList.separatorHeight)
+                : taskList.separatorWidth
+            height: tasks.vertical
+                ? taskList.separatorWidth
+                : Math.min(taskList.height, taskList.separatorHeight)
+
+            radius: Math.min(width, height) / 2
+            color: Kirigami.Theme.textColor
+            opacity: 0.5
+
+            x: {
+                if (!anchorTask) {
+                    return 0;
+                }
+                if (tasks.vertical) {
+                    return tmf.x + taskList.x + Math.round((taskList.width - width) / 2);
+                }
+                return tmf.x + taskList.x + anchorTask.x + anchorTask.width + taskList.separatorSideGap;
+            }
+
+            y: {
+                if (!anchorTask) {
+                    return 0;
+                }
+                if (tasks.vertical) {
+                    return tmf.y + taskList.y + anchorTask.y + anchorTask.height + taskList.separatorSideGap;
+                }
+                return tmf.y + taskList.y + Math.max(2, Math.min(taskList.height - height - 2, Math.round((taskList.height - height) / 2)));
+            }
+        }
+
+        OverflowOverlay {
+            id: overflowOverlay
+            tasksRoot: tasks
+            taskListItem: taskList
+            backendRef: backend
+            overflowEnabled: tasks.overflowActive
         }
 
         // Gestiona la vinculación de propiedades una vez que el componente se carga en memoria.
