@@ -807,7 +807,7 @@ QRect Backend::itemScreenRelativeRect(QQuickItem *item) const
                  qRound(sceneRect.height()));
 }
 
-void Backend::configureOverlayWindow(QWindow *window) const
+void Backend::configureOverlayWindow(QWindow *window, QWindow *referenceWindow) const
 {
     if (!window) {
         return;
@@ -817,6 +817,35 @@ void Backend::configureOverlayWindow(QWindow *window) const
     window->setFlag(Qt::WindowTransparentForInput, true);
     window->setFlag(Qt::WindowDoesNotAcceptFocus, true);
     window->setFlag(Qt::NoDropShadowWindowHint, true);
+
+    QScreen *targetScreen = referenceWindow ? referenceWindow->screen() : nullptr;
+    if (!targetScreen) {
+        return;
+    }
+
+    const bool screenChanged = (window->screen() != targetScreen);
+    const bool wasVisible = window->isVisible();
+
+    if (screenChanged && wasVisible) {
+        window->hide();
+    }
+
+    window->setScreen(targetScreen);
+
+    if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        if (auto *lsWin = LayerShellQt::Window::get(window)) {
+            lsWin->setScreenConfiguration(LayerShellQt::Window::ScreenFromQWindow);
+            lsWin->setScreen(targetScreen);
+        }
+    }
+
+    if (screenChanged && window->handle()) {
+        window->destroy();
+    }
+
+    if (screenChanged && wasVisible) {
+        window->show();
+    }
 }
 
 bool Backend::isApplication(const QUrl &url) const

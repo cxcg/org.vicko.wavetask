@@ -58,9 +58,7 @@ Window {
         }
 
         const panelWin = tasksRoot.Window.window;
-        if (panelWin.screen) {
-            LayerShell.Window.screen = panelWin.screen;
-        }
+        backendRef.configureOverlayWindow(overlayWindow, panelWin);
 
         const rect = backendRef.itemScreenRelativeRect(taskListItem);
         const scrGeom = Plasmoid.containment.screenGeometry;
@@ -132,7 +130,7 @@ Window {
         if (overflowEnabled) {
             syncGeometry();
             if (backendRef) {
-                backendRef.configureOverlayWindow(overlayWindow);
+                backendRef.configureOverlayWindow(overlayWindow, tasksRoot && tasksRoot.Window ? tasksRoot.Window.window : null);
             }
             visible = true;
         } else {
@@ -167,6 +165,7 @@ Window {
         function onYChanged(): void { overlayWindow.syncGeometry(); }
         function onWidthChanged(): void { overlayWindow.syncGeometry(); }
         function onHeightChanged(): void { overlayWindow.syncGeometry(); }
+        function onScreenChanged(): void { overlayWindow.syncGeometry(); }
     }
 
     Connections {
@@ -176,6 +175,7 @@ Window {
         function onYChanged(): void { overlayWindow.syncGeometry(); }
         function onWidthChanged(): void { overlayWindow.syncGeometry(); }
         function onHeightChanged(): void { overlayWindow.syncGeometry(); }
+        function onScreenChanged(): void { overlayWindow.syncGeometry(); }
     }
 
     Connections {
