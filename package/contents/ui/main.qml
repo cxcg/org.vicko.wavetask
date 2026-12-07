@@ -196,19 +196,27 @@ PlasmoidItem {
 
   // Detecta si entra zoom y si sale
   readonly property bool isZoomActive: {
+      void(taskList.modelRevision);
+      let active = false;
       for (let i = 0; i < taskRepeater.count; ++i) {
           let item = taskRepeater.itemAt(i);
-          if (item && item.zoomFactor > 1.002) return true;
+          if (item && item.zoomFactor > 1.002) {
+              active = true;
+          }
       }
-      return false;
+      return active;
   }
 
   readonly property bool hasBouncingTask: {
+      void(taskList.modelRevision);
+      let bouncing = false;
       for (let i = 0; i < taskRepeater.count; ++i) {
           let item = taskRepeater.itemAt(i);
-          if (item && item.isBouncing) return true;
+          if (item && item.isBouncing) {
+              bouncing = true;
+          }
       }
-      return false;
+      return bouncing;
   }
 
   readonly property bool overflowActive: tasks.isZoomActive
@@ -1092,6 +1100,7 @@ PlasmoidItem {
                 property real contentSize: Math.ceil(baseContentSize + zoomExtraSize + spacing * 4)
 
                readonly property real iconsTotalSize: {
+                   void(modelRevision);
                    let total = 0;
 
                    for (let i = 0; i < taskRepeater.count; ++i) {
@@ -1221,6 +1230,7 @@ PlasmoidItem {
                         }
 
                         property real itemPos: {
+                            void(taskList.modelRevision);
                             let pos = taskList.centerOffset;
 
                             for (let i = 0; i < index; ++i) {

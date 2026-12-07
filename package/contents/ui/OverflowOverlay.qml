@@ -147,7 +147,11 @@ Window {
 
     Component.onCompleted: {
         if (backendRef) {
-            backendRef.configureOverlayWindow(overlayWindow);
+            backendRef.configureOverlayWindow(overlayWindow, tasksRoot && tasksRoot.Window ? tasksRoot.Window.window : null);
+        }
+        if (overflowEnabled && !visible) {
+            syncGeometry();
+            visible = true;
         }
     }
 
@@ -191,7 +195,10 @@ Window {
             id: mirrorDelegate
             required property int index
 
-            readonly property Item sourceTask: overlayWindow.tasksRoot.taskRepeater.itemAt(index)
+            readonly property Item sourceTask: {
+                void(overlayWindow.taskListItem ? overlayWindow.taskListItem.modelRevision : 0);
+                return overlayWindow.tasksRoot.taskRepeater.itemAt(index);
+            }
             readonly property Item sourceIconBox: sourceTask ? sourceTask.iconBoxItem : null
 
             visible: sourceTask !== null && sourceIconBox !== null && sourceTask.visible
