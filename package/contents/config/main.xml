@@ -193,6 +193,10 @@
       <min>4</min>
       <max>60</max>
     </entry>
+    <entry name="separatorColor" type="String">
+      <label>Custom color for the separator line between pinned launchers and unpinned active tasks (empty uses theme text color).</label>
+      <default></default>
+    </entry>
     <entry name="taskIndicatorStyle" type="String">
       <label>Indicator style for running/active tasks: skin, dot, or pill.</label>
       <default>skin</default>

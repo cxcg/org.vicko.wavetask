@@ -48,6 +48,7 @@ KCMUtils.SimpleKCM {
     property alias cfg_showReflection: showReflection.checked
     property alias cfg_separatorWidth: separatorWidthSlider.value
     property alias cfg_separatorHeight: separatorHeightSlider.value
+    property string cfg_separatorColor: Plasmoid.configuration.separatorColor || ""
     property string cfg_taskIndicatorStyle: Plasmoid.configuration.taskIndicatorStyle || "skin"
     property string cfg_taskIndicatorColor: Plasmoid.configuration.taskIndicatorColor || ""
     property alias cfg_taskIndicatorSize: taskIndicatorSizeSlider.value
@@ -245,6 +246,37 @@ KCMUtils.SimpleKCM {
                 font.family: "Monospace"
                 color: Kirigami.Theme.disabledTextColor
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 2
+            }
+        }
+
+        RowLayout {
+            Kirigami.FormData.label: i18nc("@label", "Separator Color:")
+            spacing: Kirigami.Units.smallSpacing
+
+            KQuickControls.ColorButton {
+                id: separatorColorButton
+                dialogTitle: i18nc("@title:window", "Select Separator Color")
+                showAlphaChannel: true
+                color: root.cfg_separatorColor.length > 0
+                    ? root.cfg_separatorColor
+                    : Kirigami.Theme.textColor
+                onAccepted: pickedColor => {
+                    root.cfg_separatorColor = pickedColor.toString();
+                }
+            }
+
+            QQC2.Label {
+                text: root.cfg_separatorColor.length > 0
+                    ? root.cfg_separatorColor
+                    : i18nc("@info", "Theme Default")
+                font.family: "Monospace"
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            QQC2.Button {
+                text: i18nc("@action:button", "Reset")
+                enabled: root.cfg_separatorColor.length > 0
+                onClicked: root.cfg_separatorColor = ""
             }
         }
 

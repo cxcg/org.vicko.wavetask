@@ -1285,9 +1285,10 @@ PlasmoidItem {
                 ? taskList.separatorWidth
                 : Math.min(taskList.height, taskList.separatorHeight)
 
+            readonly property string configuredColor: Plasmoid.configuration.separatorColor || ""
             radius: Math.min(width, height) / 2
-            color: Kirigami.Theme.textColor
-            opacity: 0.5
+            color: configuredColor.length > 0 ? configuredColor : Kirigami.Theme.textColor
+            opacity: configuredColor.length > 0 ? 1.0 : 0.5
 
             x: {
                 if (!anchorTask) {
